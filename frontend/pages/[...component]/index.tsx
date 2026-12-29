@@ -103,8 +103,8 @@ function All() {
       : router.asPath;
 
   return (
-    <div className=" mx-auto max-h-screen  max-w-7xl overflow-hidden  dark:text-white ">
-      <DarkMode />
+    <div className=" mx-auto max-h-screen  max-w-7xl overflow-hidden  dark:text-white relative">
+      <DarkMode className="absolute top-5 left-5 z-50" />
       <Head>
         <title>{router?.query?.component && router.query.component[0]}</title>
       </Head>

@@ -24,61 +24,97 @@ function Widgets() {
     setSearch("");
   }
   useEffect(() => {
-    const getEventsData = async () => {
-      await nftContract
-        ?.queryFilter("Transfer", 0, "latest")
-        .then((events) => {
-          Promise.all(
-            uniqueAddresses.map(async (address): Promise<nftPostType> => {
-              const profileUrl = await twitterContract?.getProfile(address);
-              const profileData = (await fetch(profileUrl).then((res) =>
-                res.json()
-              )) as nftPostType;
+    const getProfilesData = async () => {
+      if (!uniqueAddresses.length || !twitterContract) return;
+
+      try {
+        const profileResults = await Promise.all(
+          uniqueAddresses.map(async (address): Promise<nftPostType | null> => {
+            try {
+              const profileUrl = await twitterContract.getProfile(address);
+              if (!profileUrl || profileUrl === "" || profileUrl === "0x") return null;
+              
+              const res = await fetch(profileUrl);
+              if (!res.ok) return null;
+              
+              const profileData = await res.json();
               return { ...profileData, address };
-            })
-          ).then((results) => setProfiles(results));
-        })
-        .catch((error) => {
-          console.error(error);
-        });
+            } catch (err) {
+              // Silently ignore failures for individual addresses (non-profile holders)
+              return null;
+            }
+          })
+        );
+        
+        const validProfiles = profileResults.filter((p): p is nftPostType => p !== null);
+        setProfiles(validProfiles);
+      } catch (error) {
+        console.error("Failed to fetch profiles in Widgets:", error);
+      }
     };
-    getEventsData();
-  }, [nftContract, isAdressesLoading]);
+
+    getProfilesData();
+  }, [uniqueAddresses, twitterContract]);
 
   return (
     <>
       {isMessagesPage ? (
         <MessageSearch profiles={profiles} />
       ) : (
-        <div className=" col-span-2 m-2 hidden pt-2 lg:inline ">
-          <div className="flex  rounded-full bg-gray-200 p-2 text-gray-500 dark:bg-black dark:border-2">
-            <IoSearch className="h-[1.5rem] w-[1.5rem]   " />
+        <div className="col-span-3 hidden lg:flex flex-col gap-4 p-4 sticky top-0 h-screen overflow-y-auto no-scrollbar">
+          {/* Search Bar */}
+          <div className="relative flex items-center group">
+            <div className="absolute left-4 text-gray-400 group-focus-within:text-blue-500 transition-colors">
+              <IoSearch className="h-5 w-5" />
+            </div>
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bg-gray-200 outline-none  dark:bg-black "
+              className="w-full bg-gray-100 dark:bg-gray-900/50 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-black rounded-full py-2.5 pl-12 pr-4 outline-none transition-all duration-200 text-sm font-medium"
               type="text"
-              placeholder="Search Twitter"
+              placeholder="Search users"
             />
           </div>
+
+          {/* Search Results */}
           {search && (
-            <div className=" mt-2 flex min-h-[25rem]   flex-col gap-3 rounded-lg p-2 shadow-[2px_4px_12px_6px_rgba(118,217,255,0.5)] ">
-              {profiles?.filter((profile) => profile.userId?.includes(search))
-                .length ? (
-                profiles
-                  ?.filter((profile) => profile.userId?.includes(search))
-                  .map((profile) => (
-                    <ViewProfile
-                      key={profile.address}
-                      profile={profile}
-                      clearInput={clearInput}
-                    />
-                  ))
-              ) : (
-                <div className=" p-4"> no results found for {search} </div>
-              )}
+            <div className="flex flex-col gap-1 rounded-2xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800">
+                <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Search Results</h3>
+              </div>
+              <div className="flex flex-col max-h-[400px] overflow-y-auto no-scrollbar">
+                {profiles?.filter((p) => p.userId?.toLowerCase().includes(search.toLowerCase())).length ? (
+                  profiles
+                    ?.filter((p) => p.userId?.toLowerCase().includes(search.toLowerCase()))
+                    .map((p) => (
+                      <ViewProfile
+                        key={p.address}
+                        profile={p}
+                        clearInput={clearInput}
+                      />
+                    ))
+                ) : (
+                  <div className="p-8 text-center text-sm text-gray-500">
+                    No results found for "{search}"
+                  </div>
+                )}
+              </div>
             </div>
           )}
+
+          {/* Trends Placeholder (Optional but adds value) */}
+          <div className="rounded-2xl bg-gray-50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 p-4">
+            <h3 className="text-xl font-bold mb-4">What's happening</h3>
+            <div className="flex flex-col gap-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex flex-col gap-0.5 cursor-pointer group">
+                  <p className="text-xs text-gray-500">Trending in Crypto</p>
+                  <p className="font-bold group-hover:underline">#Web3Social</p>
+                  <p className="text-xs text-gray-500">24.5K Tweets</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </>

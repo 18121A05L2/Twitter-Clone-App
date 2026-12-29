@@ -6,13 +6,21 @@ import { contractAddresses } from "../../utils/exportJsons";
 import { sepoliaTestnetId } from "../../utils/constants";
 
 function useUniqueAddresses() {
-  const { nftContract } = useSelector((state: RootState) => state.blockchain);
+  const { provider, nftContract } = useSelector((state: RootState) => state.blockchain);
   const [isLoading, setIsLoading] = useState(true);
   const [uniqueAddresses, setUniqueAddresses] = useState<string[]>([]);
+  const [chainId, setChainId] = useState<string>(sepoliaTestnetId.toString());
 
-  const myContractAddresses = Object.values(
-    contractAddresses[sepoliaTestnetId]
-  ).map((address) => address.toLowerCase());
+  useEffect(() => {
+    (async () => {
+      const network = await provider?.getNetwork();
+      if (network) setChainId(network.chainId.toString());
+    })();
+  }, [provider]);
+
+  const myContractAddresses = contractAddresses[chainId] 
+    ? Object.values(contractAddresses[chainId]).map((addr) => addr.toLowerCase())
+    : [];
 
   useEffect(() => {
     (async () => {

@@ -12,66 +12,55 @@ function ViewProfile({
   profile: nftPostType;
   clearInput: () => void;
 }) {
+  const router = useRouter();
+  const walletAddress = profile?.address;
+  const isMessagesPage = router?.query?.component && router?.query?.component[0] === "messages";
+
   function handleClick() {
     clearInput();
   }
 
-  const walletAddress = profile?.address;
-
-  function onCopyClick() {
-    navigator.clipboard.writeText(walletAddress ? walletAddress : "");
+  function onCopyClick(e: React.MouseEvent) {
+    e.stopPropagation();
+    e.preventDefault();
+    navigator.clipboard.writeText(walletAddress || "");
   }
 
-  const router = useRouter();
-  const isMessagesPage =
-    router?.query?.component && router?.query?.component[0] === "messages";
+  const profileHref = isMessagesPage 
+    ? `/messages?address=${walletAddress}` 
+    : `/profile?address=${walletAddress}`;
 
   return (
-    <Link
-      passHref
-      href={
-        !isMessagesPage
-          ? `/profile?address=${profile?.address} `
-          : "/messagages?address=${profile?.address}"
-      }
-    >
+    <Link passHref href={profileHref}>
       <div
         onClick={handleClick}
-        className="flex h-[5rem]  cursor-pointer items-center gap-2 rounded-xl border-[0.1rem] px-2 hover:bg-gray-200"
+        className="flex items-center gap-3 p-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-200"
       >
-        <div className="relative h-[3rem] w-[3rem]">
+        <div className="relative h-10 w-10 flex-shrink-0">
           <Image
             layout="fill"
-            className="rounded-full "
-            src={profile?.avatar}
+            className="rounded-full object-cover shadow-sm bg-gray-100 dark:bg-gray-800"
+            src={profile?.avatar || "https://links.papareact.com/gll"}
             alt="avatar"
-          ></Image>
+          />
         </div>
 
-        <div className=" flex flex-col ">
-          <section className=" flex items-center gap-3">
-            <p>
-              {walletAddress &&
-                walletAddress.slice(0, 5) +
-                  "......" +
-                  walletAddress.slice(
-                    walletAddress.length - 5,
-                    walletAddress.length
-                  )}
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex items-center justify-between gap-2 overflow-hidden">
+            <p className="font-bold text-sm text-gray-900 dark:text-gray-100 truncate">
+              {profile?.userId || "Crypto User"}
             </p>
-            <FaRegCopy onClick={onCopyClick} />
-          </section>
-
-          <p className="text-gray-500">
-            {profile?.userId.length < 15
-              ? profile?.userId
-              : profile?.userId.slice(0, 15) + "..."}
+            <button 
+              onClick={onCopyClick}
+              className="p-1.5 rounded-full hover:bg-blue-50 dark:hover:bg-blue-900/20 text-gray-400 hover:text-blue-500 transition-colors"
+              title="Copy Address"
+            >
+              <FaRegCopy className="h-3 w-3" />
+            </button>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-500 truncate font-mono">
+            {walletAddress ? `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}` : ""}
           </p>
-          {/* <p className="text-gray-500">
-            {profile?.bio?.length < 15
-              ? profile?.bio
-              : profile?.bio?.slice(0, 15) + "..."}
-          </p> */}
         </div>
       </div>
     </Link>

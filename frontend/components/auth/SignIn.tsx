@@ -1,5 +1,3 @@
-import Image from "next/image";
-import { ConnectButton } from "web3uikit";
 import { useDispatch, useSelector } from "react-redux";
 import { setWalletAddress } from "../../Redux/features/BlockchainSlice";
 import {
@@ -39,52 +37,54 @@ export default function SignIn() {
     (state: RootState) => state.blockchain
   );
   const [displayMetamask, setShouldDisplayMetamask] = useState(false);
-  const currentTimestamp = Date.now();
-  const twentyFourHours = 24 * 60 * 60 * 1000;
-
   useEffect(() => {
     if (!walletAddress) return;
+    const currentTimestamp = Date.now();
+    const twentyFourHours = 24 * 60 * 60 * 1000;
+
     (async () => {
-      // if (process.env.NEXT_PUBLIC_USE_LOCAL_BLOCKCHAIN === "false") {
       const network = provider?.getNetwork
         ? await provider?.getNetwork()
         : null;
-      const name = network?.name || "sepolia";
+      const networkName = network?.name || "sepolia";
       const etherscanAPi =
-        name === "sepolia" ? sepoliaEtherscanApi : mainnetEtherscanApi;
+        networkName === "sepolia" ? sepoliaEtherscanApi : mainnetEtherscanApi;
       const timeStamp = (currentTimestamp - twentyFourHours) / 1000;
       setIsEtherScanLoading(true);
-      const { data }: { data: { result: etherScanRes[] } } = await axiosAPI.get(
-        etherscanAPi,
-        {
-          params: {
-            module: "account",
-            action: "txlist",
-            tag: "latest",
-            address: walletAddress,
-            startblock: 0,
-            endblock: 99999999,
-            sort: "asc",
-            // TODO : CHECK WHETHER THIS NEEDS TO BE MOVED TO BACKEND
-            apikey: process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY,
-          },
-        }
-      );
+      try {
+        const { data }: { data: { result: etherScanRes[] } } = await axiosAPI.get(
+          etherscanAPi,
+          {
+            params: {
+              module: "account",
+              action: "txlist",
+              tag: "latest",
+              address: walletAddress,
+              startblock: 0,
+              endblock: 99999999,
+              sort: "asc",
+              apikey: process.env.NEXT_PUBLIC_ETHERSCAN_API_KEY,
+            },
+          }
+        );
 
-      setIsEtherScanLoading(false);
-      const filteredData = data?.result?.filter(
-        (item) =>
-          Number(item.timeStamp) > timeStamp &&
-          item?.from?.toLowerCase() === freeEthPublicAddress.toLowerCase()
-      );
-      const sortedData = sortArray(filteredData, "timeStamp", false);
-      setIsFreeEthAlreadySent(filteredData);
-      // console.log({ filteredData, timeStamp });
-      // }
+        const filteredData = data?.result?.filter(
+          (item) =>
+            Number(item.timeStamp) > timeStamp &&
+            item?.from?.toLowerCase() === freeEthPublicAddress.toLowerCase()
+        );
+        const sortedData = sortArray(filteredData, "timeStamp", false);
+        setIsFreeEthAlreadySent(filteredData);
+      } catch (e) {
+        console.error("Etherscan API error:", e);
+      } finally {
+        setIsEtherScanLoading(false);
+      }
     })();
-  }, [walletAddress, process.env, transaction]);
+  }, [walletAddress, provider]);
 
   const { isDarkMode } = useSelector((state: RootState) => state.global);
+
   function connectWallet() {
     if (window.ethereum) {
       (async () => {
@@ -94,29 +94,26 @@ export default function SignIn() {
       })();
     } else {
       setShouldDisplayMetamask(true);
-      toast("install metamask to connect", { type: "warning" });
+      toast("Please install Metamask to connect.", { type: "warning" });
     }
   }
 
   async function getEthWithGas() {
     setTransaction("");
     if (!walletAddress) {
-      toast("Please connect your wallet", { type: "error" });
+      toast("Please connect your wallet first.", { type: "error" });
       return;
     }
     setIsEthWithGasLoading(true);
     const freeEth = 0.01;
     try {
-      const ContractTransactionResponse = await (
-        await twitterContract?.freeEth(ethers.parseEther(freeEth.toString()))
-      ).wait(1);
-      console.log({ ContractTransactionResponse });
+      const tx = await twitterContract?.freeEth(ethers.parseEther(freeEth.toString()));
+      const receipt = await tx.wait(1);
       setTransaction(
-        `${sepoliaExplorer}/${explorerPaths.transaction}/${ContractTransactionResponse.hash}`
+        `${sepoliaExplorer}/${explorerPaths.transaction}/${receipt.hash}`
       );
     } catch (err: any) {
-      // console.log({ err });
-      toast(err.shortMessage, { type: "error" });
+      toast(err.shortMessage || "Transaction failed.", { type: "error" });
     } finally {
       setIsEthWithGasLoading(false);
     }
@@ -124,11 +121,9 @@ export default function SignIn() {
 
   async function getFreeEth() {
     setTransaction("");
-    if (Boolean(isFreeEthAlreadySent?.length)) {
-      return;
-    }
+    if (Boolean(isFreeEthAlreadySent?.length)) return;
     if (!walletAddress) {
-      toast("Please connect your wallet", { type: "error" });
+      toast("Please connect your wallet first.", { type: "error" });
       return;
     }
     setIsFreeEthLoading(true);
@@ -140,112 +135,154 @@ export default function SignIn() {
       setTransaction(
         `${sepoliaExplorer}/${explorerPaths.transaction}/${res.data.txHash}`
       );
-      toast(` You have received ${res.data.amount} ETH successfully `, {
+      toast(`You have received ${res.data.amount} ETH successfully!`, {
         type: "success",
       });
     } catch (err: any) {
-      console.error({ err });
-      toast(err.shortMessage, { type: "error" });
+      toast(err.shortMessage || "Request failed.", { type: "error" });
     } finally {
       setIsFreeEthLoading(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-10 dark:text-white">
-      <DarkMode />
-      <div className="flex max-w-xl flex-col items-center gap-5 rounded-[3rem] border p-6 ">
-        <a className=" w-[4rem] cursor-pointer " href="/home">
-          {/* <Image
-            layout="fill"
-            src="https://links.papareact.com/gll"
-            alt="twitter"
-          ></Image> */}
-          <NewTwitterLogo isDarkMode={isDarkMode} />
-        </a>
-        <h1 className="text-[4rem] font-bold">Happening now</h1>
-        <h2 className="text-[2rem] font-bold">Join Twitter today</h2>
-        <div
-          onClick={connectWallet}
-          className=" cursor-pointer rounded-2xl bg-[rgb(242,246,255)] p-2 px-4 font-bold text-[rgb(46,125,175)]"
-        >
-          {walletAddress ? walletAddress : "Connect Wallet"}
+    <div className="flex min-h-screen w-full bg-white dark:bg-black transition-colors duration-500 overflow-hidden">
+      {/* Background/Left Hero Area */}
+      <div className="hidden lg:flex w-7/12 relative items-center justify-center p-12 overflow-hidden bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800">
+        <div className="absolute inset-0 opacity-20 pointer-events-none">
+          <div className="absolute top-0 -left-20 w-96 h-96 bg-cyan-400 rounded-full blur-[100px] animate-pulse"></div>
+          <div className="absolute bottom-0 -right-20 w-96 h-96 bg-purple-400 rounded-full blur-[100px] animate-pulse delay-1000"></div>
+        </div>
+        <div className="z-10 w-full max-w-lg">
+          <NewTwitterLogo isDarkMode={true} className="w-56 h-56 mb-8 text-white drop-shadow-2xl" />
+          <h1 className="text-7xl font-extrabold text-white tracking-tighter leading-tight drop-shadow-lg">
+            Connect. <br /> Share. <br /> Belong.
+          </h1>
+          <p className="mt-6 text-xl text-white/80 font-medium">
+            Join the conversation on the most secure, crypto-powered microblogging platform.
+          </p>
         </div>
       </div>
 
-      {displayMetamask && (
-        <a
-          href="https://chromewebstore.google.com/detail/metamask/nkbihfbeogaeaoehlefnkodbefgpgknn?hl=en"
-          id="metamask-container"
-          target="_blank"
-        >
-          <MetamaskLogo
-            pxNotRatio={true}
-            width={150}
-            height={120}
-            followMouse={true}
-            slowDrift={false}
-          />
-          {/* <img
-          alt="Metamask"
-          src="https://upload.wikimedia.org/wikipedia/commons/3/36/MetaMask_Fox.svg"
-          className=" w-32 h-32 cursor-pointer"
-        /> */}
-        </a>
-      )}
-
-      <div
-        className=" min-w-16 cursor-pointer rounded-full bg-orange-200 p-3 px-5 dark:bg-orange-400 "
-        onClick={getEthWithGas}
-      >
-        {isEthWithGasLoading ? (
-          <Spinner />
-        ) : (
-          "Get 0.01 testnet eth by bearing gas cost "
-        )}
-      </div>
-
-      {!isEtherScanLoading ? (
-        <div
-          className={` min-w-16 rounded-full  p-3 px-5  ${Boolean(isFreeEthAlreadySent?.length) ? " bg-slate-200 cursor-not-allowed dark:bg-slate-600 " : " bg-orange-200 dark:bg-orange-400 cursor-pointer "} `}
-          onClick={getFreeEth}
-        >
-          {isFreeEthLoading ? (
-            <Spinner />
-          ) : Boolean(isFreeEthAlreadySent?.length) && isFreeEthAlreadySent ? (
-            <>
-              Already sent free eth{" "}
-              <Moment fromNow>
-                {Number(isFreeEthAlreadySent[0]?.timeStamp) * 1000}
-              </Moment>
-              {", "}
-              Redeem again{" "}
-              <Moment toNow subtract={{ hours: 24 }}>
-                {Number(isFreeEthAlreadySent[0]?.timeStamp) * 1000}
-              </Moment>
-            </>
-          ) : (
-            "Get free eth without any gas cost "
-          )}
+      {/* Action / Right Sign-In Area */}
+      <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 relative">
+        <div className="absolute top-10 right-10">
+          <DarkMode />
         </div>
-      ) : (
-        <ThreeDotsLoading />
-      )}
-      {transaction ? (
-        <p>
-          <a className=" underline" href={transaction} target="_blank">
-            click here {"  "}
-          </a>
-          to check the transaction or{" "}
-          <a className=" underline " href="/home">
-            Go to Home page
-          </a>
-        </p>
-      ) : (
-        <a className=" underline " href="/home">
-          Go to Home page
-        </a>
-      )}
+
+        <div className="w-full max-w-md flex flex-col gap-8 md:gap-12 animate-in fade-in slide-in-from-bottom-10 duration-1000">
+          <div className="flex flex-col items-start gap-4">
+            <div className="lg:hidden w-12 h-12 mb-4">
+              <NewTwitterLogo isDarkMode={isDarkMode} className="w-full h-full" />
+            </div>
+            <h2 className="text-4xl md:text-5xl font-bold dark:text-gray-100 text-gray-900 tracking-tight">
+              Happening now
+            </h2>
+            <p className="text-2xl font-semibold dark:text-gray-300 text-gray-700">
+              Join Twitter today
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            {/* Connect Wallet Button */}
+            <button
+              onClick={connectWallet}
+              className="group relative flex items-center justify-center gap-3 w-full py-4 px-6 rounded-2xl bg-white dark:bg-gray-800 border-2 border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-xl hover:border-blue-500 dark:hover:border-blue-500 transition-all duration-300 overflow-hidden active:scale-95"
+            >
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+              <div className="w-6 h-6 flex-shrink-0">
+                <MetamaskLogo width={24} height={24} />
+              </div>
+              <span className="text-lg font-bold text-gray-800 dark:text-gray-100 truncate">
+                {walletAddress ? 
+                  `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}` : 
+                  "Connect with Metamask"}
+              </span>
+            </button>
+
+            {/* Metamask Link */}
+            {displayMetamask && (
+              <a
+                href="https://chromewebstore.google.com/detail/metamask/nkbihfbeogaeaoehlefnkodbefgpgknn?hl=en"
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-center gap-2 text-sm text-amber-600 hover:text-amber-500 font-semibold"
+              >
+                Install Metamask extension
+              </a>
+            )}
+          </div>
+
+          <div className="relative flex items-center py-4">
+            <div className="flex-grow border-t border-gray-200 dark:border-gray-800"></div>
+            <span className="flex-shrink mx-4 text-gray-400 text-sm font-medium">or support your account</span>
+            <div className="flex-grow border-t border-gray-200 dark:border-gray-800"></div>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            {/* Get Eth (Gas) */}
+            <button
+              onClick={getEthWithGas}
+              disabled={isEthWithGasLoading}
+              className="flex items-center justify-center gap-3 w-full py-3 px-6 rounded-xl bg-gray-50 dark:bg-gray-900/50 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 font-semibold text-sm transition-all active:scale-[0.98] disabled:opacity-50"
+            >
+              {isEthWithGasLoading ? <Spinner /> : "Get 0.01 Testnet ETH (bear gas)"}
+            </button>
+
+            {/* Get Free Eth */}
+            {!isEtherScanLoading ? (
+              <button
+                onClick={getFreeEth}
+                disabled={isFreeEthLoading || Boolean(isFreeEthAlreadySent?.length)}
+                className={`flex flex-col items-center justify-center gap-1 w-full py-3 px-6 rounded-xl border-2 transition-all duration-300 
+                  ${Boolean(isFreeEthAlreadySent?.length) 
+                    ? "bg-slate-50 dark:bg-slate-900/20 border-gray-100 dark:border-gray-800 text-gray-400 cursor-not-allowed" 
+                    : "bg-orange-50 dark:bg-orange-900/20 border-orange-100 dark:border-orange-900/30 text-orange-700 dark:text-orange-400 hover:border-orange-300 active:scale-[0.98]"}`}
+              >
+                {isFreeEthLoading ? (
+                  <Spinner />
+                ) : Boolean(isFreeEthAlreadySent?.length) ? (
+                  <div className="text-xs text-center">
+                    Already sent free ETH <Moment fromNow className="font-bold">{Number(isFreeEthAlreadySent![0]?.timeStamp) * 1000}</Moment>
+                    <br />
+                    Redeem again <Moment toNow subtract={{ hours: 24 }} className="font-bold">{Number(isFreeEthAlreadySent![0]?.timeStamp) * 1000}</Moment>
+                  </div>
+                ) : (
+                  <span className="text-sm font-semibold">Get Free ETH (No Gas)</span>
+                )}
+              </button>
+            ) : (
+              <div className="flex justify-center p-3">
+                <ThreeDotsLoading />
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Bar / Nav */}
+          <div className="mt-8 flex flex-col gap-3">
+            {transaction && (
+              <a 
+                className="text-center text-blue-500 hover:text-blue-400 font-medium text-sm underline underline-offset-4 decoration-2" 
+                href={transaction} 
+                target="_blank" 
+                rel="noreferrer"
+              >
+                Check Transaction Details
+              </a>
+            )}
+            <a 
+              className="flex items-center justify-center w-full py-4 text-lg font-bold rounded-2xl bg-blue-500 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700 text-white shadow-lg shadow-blue-500/20 transition-all active:scale-95" 
+              href="/home"
+            >
+              Go to Home page
+            </a>
+          </div>
+          
+          <p className="mt-12 text-xs text-center text-gray-500 dark:text-gray-600">
+            By joining, you agree to the Terms of Service and Privacy Policy, including Cookie Use.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

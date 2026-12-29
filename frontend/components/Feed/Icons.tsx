@@ -6,24 +6,26 @@ import { RiEmotionHappyLine } from "react-icons/ri";
 import { VscCalendar } from "react-icons/vsc";
 import { FiMapPin } from "react-icons/fi";
 
-const styles = {
-  icon: "w-[1.4rem] h-[1.4rem] text-twitter cursor-pointer hover:scale-110 transition-all",
-};
+const iconClass = "w-5 h-5 text-blue-500 cursor-pointer transition-all duration-200 group-hover:scale-110";
+const wrapperClass = "p-2 rounded-full hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors duration-200 group";
 
 function Icons() {
+  const icons = [
+    { Icon: HiOutlinePhotograph, key: "photo" },
+    { Icon: AiOutlineFileGif, key: "gif" },
+    { Icon: BiPoll, key: "poll" },
+    { Icon: RiEmotionHappyLine, key: "emoji" },
+    { Icon: VscCalendar, key: "calendar" },
+    { Icon: FiMapPin, key: "pin" },
+  ];
+
   return (
-    <div className="flex items-center gap-3 text-twitter ">
-      <HiOutlinePhotograph
-        className={styles.icon}
-        onClick={() => {
-          console.log("clicked photo icon");
-        }}
-      ></HiOutlinePhotograph>
-      <AiOutlineFileGif className={styles.icon} />
-      <BiPoll className={styles.icon} />
-      <RiEmotionHappyLine className={styles.icon} />
-      <VscCalendar className={styles.icon} />
-      <FiMapPin className={styles.icon} />
+    <div className="flex items-center -ml-2">
+      {icons.map(({ Icon, key }) => (
+        <div key={key} className={wrapperClass}>
+          <Icon className={iconClass} />
+        </div>
+      ))}
     </div>
   );
 }
